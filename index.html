@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>מצווה סיטי – בדיקת שרת</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#101633;color:#eef1ff;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}
+p.sub{margin:0 0 18px;color:#aab3e0;font-size:14px}
+label{display:block;font-size:13px;color:#aab3e0;margin:10px 0 4px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #39428a;background:#182052;color:#fff;font-size:16px}
+button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#ffd24a;color:#1a1a1a;font-size:17px;font-weight:700}
+button:disabled{opacity:.5}
+ol{list-style:none;padding:0;margin:20px 0 0}
+li{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:10px;background:#182052;margin-bottom:8px;font-size:15px}
+li .ic{flex:none;width:22px;text-align:center}
+li small{display:block;color:#aab3e0;font-size:12.5px;word-break:break-word}
+li.ok{background:#12402c}li.bad{background:#4a1820}
+#sum{margin-top:16px;padding:14px;border-radius:12px;font-weight:700;display:none}
+#sum.ok{display:block;background:#12402c}#sum.bad{display:block;background:#4a1820}
+</style>
+</head>
+<body>
+<main>
+<h1>מצווה סיטי – בדיקת שרת</h1>
+<p class="sub">הדף בודק שהמכשיר הזה מצליח לדבר עם השרת של המשחק. בוחרים שם וסיסמה לבדיקה ולוחצים על הכפתור.</p>
+<label for="nm">שם משתמש (3 עד 20 תווים)</label>
+<input id="nm" autocomplete="off" maxlength="20">
+<label for="pw">סיסמה (לפחות 6 תווים)</label>
+<input id="pw" type="password" autocomplete="off" maxlength="64">
+<button id="go">להריץ בדיקה</button>
+<ol id="list"></ol>
+<div id="sum"></div>
+</main>
+<script>
+(function(){
+var BASE='https://bixdfubvngjpoiwcpjai.supabase.co/rest/v1/rpc/',KEY='sb_publishable_E2ckyMsJy90rF7nGWAcsUg_mKT2xiZB';
+var ERR={name:'שם לא תקין (3 עד 20 תווים: אותיות, ספרות, רווח)',taken:'השם תפוס',pass:'סיסמה קצרה מדי או ארוכה מדי',pass_name:'הסיסמה זהה לשם',rate:'יותר מדי ניסיונות, לנסות מאוחר יותר',closed:'ההרשמה סגורה',bad:'שם או סיסמה שגויים',locked:'החשבון נעול זמנית',banned:'החשבון חסום',auth:'החיבור לא תקף',conflict:'התנגשות שמירה',slow:'שמירה מהירה מדי',big:'שמירה גדולה מדי'};
+function api(fn,args){return fetch(BASE+fn,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}if(!r.ok||!j)throw new Error('תשובה '+r.status+' מהשרת'+(t?': '+t.slice(0,120):''));return j})})}
+var list=document.getElementById('list'),sum=document.getElementById('sum'),btn=document.getElementById('go');
+function row(t){var li=document.createElement('li'),ic=document.createElement('span'),d=document.createElement('div'),s=document.createElement('small');ic.className='ic';ic.textContent='⏳';d.textContent=t;d.appendChild(s);li.appendChild(ic);li.appendChild(d);list.appendChild(li);return{ok:function(m){li.className='ok';ic.textContent='✅';s.textContent=m||''},bad:function(m){li.className='bad';ic.textContent='❌';s.textContent=m||''}}}
+function why(j){return ERR[j&&j.err]||('קוד: '+(j&&j.err))}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function run(){
+ var nm=document.getElementById('nm').value,pw=document.getElementById('pw').value,tok=null,fail=0,stamp=Date.now();
+ list.textContent='';sum.className='';btn.disabled=true;
+ function step(title,fn){var r=row(title);return fn().then(function(m){r.ok(m)},function(e){fail++;r.bad(e&&e.message||String(e));throw e})}
+ step('1. חיבור לשרת',function(){var t=Date.now();return api('mc_ping').then(function(j){if(!j.ok)throw new Error(why(j));return 'השרת ענה תוך '+(Date.now()-t)+' אלפיות שנייה · היום בשרת: '+j.day})})
+ .then(function(){return step('2. הרשמה או כניסה',function(){return api('mc_signup',{p_name:nm,p_pass:pw,p_device:'test-page'}).then(function(j){if(j.ok){tok=j.token;return 'נוצר חשבון חדש: '+j.player.name}if(j.err!='taken')throw new Error(why(j));return api('mc_login',{p_name:nm,p_pass:pw,p_device:'test-page'}).then(function(k){if(!k.ok)throw new Error('השם כבר קיים, והכניסה אליו נכשלה: '+why(k));tok=k.token;return 'החשבון כבר קיים, נכנסת אליו: '+k.player.name})})})})
+ .then(function(){return step('3. זיהוי החשבון',function(){return api('mc_me',{p_token:tok}).then(function(j){if(!j.ok)throw new Error(why(j));return 'מחובר בתור '+j.player.name+(j.player.admin?' · מנהל':'')})})})
+ .then(function(){return step('4. שמירה בענן',function(){return api('mc_save_get',{p_token:tok}).then(function(g){if(!g.ok)throw new Error(why(g));var d=g.data&&typeof g.data=='object'?g.data:{};d.testStamp=stamp;d.testText='בדיקה בעברית ✓';function put(){return api('mc_save_put',{p_token:tok,p_data:d,p_base_rev:g.rev||0,p_device:'test-page'})}return put().then(function(j){if(!j.ok&&j.err=='slow')return wait(4500).then(put);return j}).then(function(j){if(!j.ok)throw new Error(why(j));return 'נשמר · גרסה '+j.rev})})})})
+ .then(function(){return step('5. טעינה מהענן',function(){return api('mc_save_get',{p_token:tok}).then(function(j){if(!j.ok)throw new Error(why(j));if(!j.data||j.data.testStamp!==stamp||j.data.testText!=='בדיקה בעברית ✓')throw new Error('מה שנטען שונה ממה שנשמר');return 'מה שנשמר חזר בדיוק, כולל עברית'})})})
+ .then(function(){return step('6. כניסה נוספת ויציאה',function(){return api('mc_login',{p_name:nm,p_pass:pw,p_device:'test-page-2'}).then(function(j){if(!j.ok)throw new Error(why(j));return api('mc_logout',{p_token:j.token}).then(function(){return api('mc_me',{p_token:j.token})}).then(function(m){if(m.ok)throw new Error('החיבור נשאר פעיל אחרי יציאה');return 'כניסה בסיסמה עובדת, ויציאה מנתקת'})})})})
+ .then(function(){sum.className='ok';sum.textContent='הכול עבר. המכשיר הזה מדבר עם השרת כמו שצריך.'},function(){sum.className='bad';sum.textContent='בדיקה נכשלה. צלם את המסך ושלח ל-Claude.'})
+ .then(function(){btn.disabled=false});
+}
+btn.addEventListener('click',run);
+})();
+</script>
+</body>
+</html>
